@@ -87,7 +87,7 @@ void drawScreen() {
   drawButton(114, 165, 92, 54, 0x07E0, "GREEN");
   drawButton(216, 165, 92, 54, 0xF800, "RED");
 
-  tft.setTextColor(ST77XX_LIGHTGREY);
+  tft.setTextColor(0xC618);
   tft.setTextSize(1);
   tft.setCursor(12, 226);
   tft.print("Raw touch coordinates are printed to Serial.");
