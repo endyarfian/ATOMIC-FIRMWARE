@@ -53,12 +53,12 @@ Perangkat khusus di Admin Room, terdiri dari ESP32 dan sensor R503.
 
 Tanggung jawab:
 
-- Menerima sesi enrollment yang dibuat dari Dashboard.
+- Menerima perintah dan sesi enrollment dari ATOMIC-DASHBOARD melalui USB Serial.
 - Mengambil dua jari operator secara terpisah.
 - Membuat template menggunakan prosedur sensor.
-- Mengekspor template dari sensor dan mengunggahnya ke Laravel API melalui HTTPS.
-- Melaporkan hasil enrollment.
-- Membersihkan slot sementara hanya setelah server mengonfirmasi template tersimpan dengan benar.
+- Mengekspor template dari R503 dan mengirimkannya ke browser Dashboard melalui USB Serial.
+- Tidak mengelola operator, assignment, akun admin, atau workflow bisnis.
+- Membersihkan slot/buffer sementara hanya setelah Dashboard/backend mengonfirmasi template tersimpan dengan benar.
 
 Enrollment Device tidak menentukan ATOM mana yang boleh mengakses operator. Assignment sepenuhnya dikelola di Dashboard/server.
 
@@ -92,11 +92,13 @@ ESP32 hanya membuat koneksi keluar menuju server/broker. Tidak diperlukan port i
 
 1. Admin membuat atau memilih operator di Dashboard.
 2. Dashboard membuat enrollment session.
-3. Operator melakukan enrollment dua jari pada Enrollment Device.
-4. Sensor membuat template masing-masing jari.
-5. ESP32 mengambil template dari sensor dan mengunggah data biner ke Laravel melalui HTTPS.
-6. Server memvalidasi metadata dan hash, lalu menyimpan template secara terenkripsi.
-7. Admin menetapkan operator ke satu atau beberapa ATOM.
+3. Admin menghubungkan Enrollment Device ke komputer Dashboard melalui USB, lalu memberikan izin port serial di browser.
+4. Dashboard mengirim perintah sesi enrollment melalui Web Serial API.
+5. Operator melakukan enrollment dua jari; setiap jari di-capture dua kali dan digabung menggunakan `RegModel` menjadi satu template independen.
+6. ESP32 mengekspor kedua template dari R503 dan mengirimkannya ke browser melalui USB Serial.
+7. Browser mengirim template ke Laravel melalui HTTPS; server memvalidasi sesi, metadata, ukuran, dan hash, lalu menyimpan template secara terenkripsi.
+8. Setelah server mengonfirmasi penyimpanan kedua template, Dashboard menawarkan Save Operator atau Save & Assign to ATOM.
+9. Admin menetapkan operator ke satu atau beberapa ATOM.
 8. Server membuat perubahan desired-state/manifest untuk setiap ATOM yang dituju.
 9. Laravel mengirim notifikasi MQTT ke topic khusus perangkat.
 10. ATOM menerima notifikasi, lalu meminta manifest terbaru melalui HTTPS.
@@ -451,4 +453,127 @@ Setiap parameter hardware harus dicatat berdasarkan modul aktual dan pengujian, 
 
 ## Ringkasan satu paragraf
 
-ATOMIC ACCESS memakai Enrollment Device ESP32 + R503 untuk mengambil dua template fingerprint per operator dan menyimpannya secara terenkripsi di server Laravel/MariaDB. Dashboard menentukan operator mana yang ditugaskan ke ATOM tertentu. Laravel memberi notifikasi melalui topic MQTT khusus perangkat; ATOM kemudian menarik manifest dan template melalui HTTPS, mengimpor template ke R503 lokal, memverifikasi, dan mengirim ACK. Autentikasi tetap dilakukan lokal pada R503 agar ATOM berfungsi offline. Revocation diterapkan saat perangkat sinkron kembali, sehingga Dashboard wajib menunjukkan status pencabutan yang masih pending untuk perangkat offline. Validasi lintas sensor R503 merupakan pengujian P0 sebelum implementasi distribusi dianggap siap.
+ATOMIC ACCESS memakai Enrollment Device ESP32 + R503 yang dikendalikan dari ATOMIC-DASHBOARD melalui USB Serial + Web Serial API untuk mengambil dua template fingerprint per operator. Browser mengirim template ke Laravel melalui HTTPS untuk disimpan secara terenkripsi di MariaDB. Dashboard menentukan operator mana yang ditugaskan ke ATOM tertentu. Laravel memberi notifikasi melalui topic MQTT khusus perangkat; ATOM kemudian menarik manifest dan template melalui HTTPS, mengimpor template ke R503 lokal, memverifikasi, dan mengirim ACK. Autentikasi tetap dilakukan lokal pada R503 agar ATOM berfungsi offline. Revocation diterapkan saat perangkat sinkron kembali, sehingga Dashboard wajib menunjukkan status pencabutan yang masih pending untuk perangkat offline. Validasi lintas sensor R503 merupakan pengujian P0 sebelum implementasi distribusi dianggap siap.
+
+## 17. Enrollment Device melalui USB Serial + Web Serial API
+
+### Keputusan arsitektur terbaru
+
+Enrollment Device dikendalikan langsung dari ATOMIC-DASHBOARD melalui komputer admin. Koneksi antara browser dan ESP32 menggunakan **USB Serial**, dengan **Web Serial API** sebagai antarmuka browser. Enrollment Device tidak menggunakan MQTT atau Wi-Fi untuk workflow enrollment.
+
+Peran komponen:
+
+| Komponen | Tanggung jawab |
+|---|---|
+| ATOMIC-DASHBOARD (browser) | Form operator, membuat sesi, mengendalikan proses, menampilkan progress, menerima template, dan mengirim hasil ke backend |
+| Web Serial API | Menghubungkan browser dengan port serial USB ESP32 |
+| Enrollment Device (ESP32 + R503) | Menjalankan capture, `Img2Tz`, `RegModel`, `UpChar`, status, LED, buzzer, dan OLED |
+| Laravel API | Memvalidasi sesi dan template, menyimpan template terenkripsi, serta mengelola operator/assignment |
+| MariaDB | Menyimpan data operator, sesi enrollment, metadata dan template terenkripsi |
+
+Enrollment Device adalah terminal capture sederhana. Perangkat cukup memiliki LED, buzzer, OLED 128x64, ESP32, dan R503. Tidak diperlukan menu admin atau antarmuka pengelolaan operator di perangkat. Seluruh workflow bisnis dan kontrol berada di Dashboard.
+
+### Alur operasional
+
+1. Admin membuka ATOMIC-DASHBOARD dan memilih **Add New Operator**.
+2. Admin mengisi data operator pada form Dashboard.
+3. Admin menyolokkan Enrollment Device ke komputer menggunakan USB.
+4. Admin menekan **Connect Device**. Browser menampilkan pemilih port; admin memilih port ESP32 dan memberikan izin.
+5. Dashboard memeriksa identitas/versi protokol perangkat dan status sensor sebelum mengizinkan enrollment.
+6. Admin menekan **Enrollment**. Dashboard membuat enrollment session di backend, kemudian mengirim `START_ENROLLMENT` ke ESP32 melalui USB.
+7. ESP32 memberi prompt melalui OLED/LED/buzzer. Untuk setiap jari: capture pertama, minta jari dilepas, capture kedua, lalu jalankan `RegModel` untuk menghasilkan satu template.
+8. Ulangi untuk jari kedua. Hasil akhir adalah dua template independen untuk satu operator (empat capture total).
+9. ESP32 mengekspor template dari R503 menggunakan `UpChar` dan mengirim frame template ke browser melalui USB Serial.
+10. Browser mengirim template ke Laravel melalui HTTPS. Template tidak dikirim melalui MQTT.
+11. Laravel memvalidasi session ID, identitas perangkat, posisi jari, jumlah template tepat dua, panjang payload, checksum/hash, dan status sesi. Backend baru menandai enrollment selesai setelah kedua template tersimpan sukses.
+12. Dashboard menawarkan **Save Operator** (tanpa assignment) atau **Save & Assign to ATOM**. Assignment dan distribusi tetap mengikuti alur server → MQTT notification → ATOM pull manifest/template via HTTPS.
+
+### Protokol USB
+
+Gunakan USB CDC/Serial dengan protokol aplikasi berframing. JSON UTF-8 cocok untuk command dan event/status; payload template dikirim sebagai frame biner terpisah agar tidak perlu Base64.
+
+Contoh command:
+
+```json
+{
+  "protocol": "atomic-enrollment",
+  "version": 1,
+  "command_id": "CMD-0001",
+  "command": "START_ENROLLMENT",
+  "session_id": "ENR-20261206-0001",
+  "operator_id": "OPR-0001"
+}
+```
+
+Contoh event:
+
+```json
+{
+  "event": "CAPTURE_PROGRESS",
+  "session_id": "ENR-20261206-0001",
+  "finger": "RIGHT_INDEX",
+  "capture": 1,
+  "capture_count": 2
+}
+```
+
+Contoh event template siap dikirim (ukuran hanya ilustrasi; ukuran aktual harus diverifikasi dari modul/firmware R503 yang dipakai):
+
+```json
+{
+  "event": "TEMPLATE_READY",
+  "session_id": "ENR-20261206-0001",
+  "finger": "RIGHT_INDEX",
+  "template_size": 512,
+  "sha256": "..."
+}
+```
+
+Frame biner template minimal membawa magic/header, versi protokol, message type, session ID atau correlation ID, finger/template identifier, payload length, payload, dan checksum/CRC. Implementasi harus menangani partial reads, frame terpotong, timeout, batas ukuran, dan validasi panjang sebelum alokasi buffer. Jangan menganggap satu pemanggilan serial read selalu menerima satu pesan utuh.
+
+Command minimum yang perlu dirancang: `HELLO`, `GET_STATUS`, `START_ENROLLMENT`, `CANCEL_ENROLLMENT`, `ACK_TEMPLATE_STORED`, dan `ERROR/RESULT`. Setiap command enrollment memiliki ID unik dan session ID untuk korelasi serta idempotensi. Hanya satu sesi aktif pada satu Enrollment Device pada satu waktu; sesi kedua ditolak dengan status BUSY atau menunggu keputusan backend.
+
+### Persyaratan Web Serial API
+
+- Gunakan Chrome atau Edge desktop yang mendukung Web Serial API.
+- Halaman Dashboard harus berada pada secure context (HTTPS atau localhost).
+- Browser meminta izin port melalui tindakan eksplisit admin; akses port tidak boleh diasumsikan otomatis.
+- Dashboard harus menampilkan status disconnected/connected, identitas perangkat, versi protokol, status sensor, progress capture, dan error.
+- Tangani `disconnect`, kabel tercabut, browser tab ditutup, serial timeout, serta upload HTTPS gagal.
+- Sesi dan status utama tetap dicatat di backend sehingga Dashboard dapat dibuka kembali dan memulihkan status.
+- Upload template harus idempotent. Jika upload gagal setelah template diterima browser, simpan sementara secara aman selama sesi dan retry dengan session/template ID yang sama.
+- Jangan mengirim template melalui log browser, console, analytics, atau access log.
+- Setelah backend mengonfirmasi kedua template tersimpan, Dashboard mengirim `ACK_TEMPLATE_STORED`; barulah ESP32 boleh membersihkan slot/buffer sementara.
+- Jika sesi dibatalkan, Dashboard mengirim `CANCEL_ENROLLMENT`; ESP32 menghentikan capture dan membersihkan data sementara secara aman.
+
+### USB native vs USB-to-UART
+
+Board ESP32 yang dipilih harus diperiksa apakah menyediakan USB CDC native atau memakai bridge USB-to-UART (misalnya CP210x/CH34x). Keduanya dapat terlihat sebagai serial port, tetapi driver, identitas port, perilaku reconnect, dan dukungan browser/OS dapat berbeda. Validasi pada komputer admin target sebelum mengunci hardware.
+
+### Batas dan keamanan
+
+USB menghilangkan kebutuhan koneksi jaringan untuk mengendalikan Enrollment Device, tetapi **tidak menghilangkan kebutuhan internet/jaringan komputer admin ke backend** untuk menyimpan template ke Homelabs. Jika backend tidak dapat dijangkau, sesi harus tetap berstatus pending/uploading dan template ditahan sementara dengan batas waktu/penyimpanan yang aman; jangan menyatakan enrollment selesai.
+
+USB mengurangi paparan jaringan perangkat, tetapi bukan pengganti autentikasi. Backend tetap memverifikasi device identity, sesi, hak admin, dan integritas template. Jangan mempercayai `operator_id` atau metadata dari browser tanpa memvalidasi terhadap sesi server.
+
+### Trade-off
+
+| Aspek | USB Serial + Web Serial |
+|---|---|
+| Wi-Fi/MQTT pada Enrollment Device | Tidak diperlukan |
+| Kendali | Langsung dari browser Dashboard |
+| Instalasi komputer | Tidak perlu aplikasi desktop khusus, jika browser kompatibel |
+| Koneksi fisik | Harus tersambung ke komputer admin |
+| Jarak | Terbatas panjang kabel USB |
+| Izin | Admin harus memilih dan mengizinkan port |
+| Ketahanan koneksi | Perlu recovery jika kabel terlepas/tab ditutup |
+| Backend | Browser tetap membutuhkan HTTPS untuk upload template |
+
+### Pemisahan transport yang berlaku
+
+- **Enrollment Device ↔ Dashboard:** USB Serial + Web Serial API.
+- **Dashboard ↔ Laravel/Homelabs:** HTTPS.
+- **Laravel ↔ ATOM:** MQTT untuk command/notification/ACK sesuai ACL.
+- **ATOM ↔ Laravel:** HTTPS untuk manifest, template, heartbeat, dan sinkronisasi yang diperlukan.
+
+Dengan keputusan ini, Enrollment Device tidak memiliki MQTT client dan tidak memerlukan koneksi Wi-Fi untuk proses enrollment. Arsitektur MQTT + HTTPS pada ATOM tidak berubah.
