@@ -1156,8 +1156,8 @@ const setClockMode = async mode => {try{let j=await api("/api/clock/mode","POST"
 const syncClockNow = async () => {try{let j=await api("/api/clock/sync","POST",{});$("clockMessage").textContent=j.message;refreshClockStatus()}catch(e){$("clockMessage").textContent=e.message}};
 $("clockForm").onsubmit=async e=>{e.preventDefault();try{let value=$("manualDateTime").value;if(!value)throw Error("Choose date and time");let [date,time]=value.split("T");let [year,month,day]=date.split("-");let [hour,minute]=time.split(":");let j=await api("/api/clock/manual","POST",{year,month,day,hour,minute});$("clockMessage").textContent=j.message;refreshClockStatus()}catch(e){$("clockMessage").textContent=e.message}};
 const refreshWifiStatus = async () => {try{let w=await api("/api/wifi/status");let state=w.status==="connected"?"Connected to router":w.status==="connecting"?"Connecting to router…":w.status==="disconnected"?"Disconnected — retrying automatically":"Not configured";let detail=w.connected?`SSID: ${w.ssid} | IP: ${w.ip} | Signal: ${w.rssi} dBm`:state;$("wifiStatus").textContent=detail;$("wifiStatus").style.color=w.connected?"#63d49b":w.connecting?"#e7bd62":"#aab7c0";if(w.connected&&$("wifiMessage").dataset.state!=="connected"){$("wifiMessage").textContent="Connected to router successfully.";$("wifiMessage").dataset.state="connected"}else if(w.status==="disconnected"&&$("wifiMessage").dataset.state!=="failed"){$("wifiMessage").textContent="Router connection unavailable. Check credentials or router; automatic retry is active.";$("wifiMessage").dataset.state="failed"}else if(w.connecting){$("wifiMessage").textContent="Connecting to router…";$("wifiMessage").dataset.state="connecting"}}catch(e){$("wifiStatus").textContent=e.message}};
-const refreshMqttStatus = async () => {try{let m=await api("/api/mqtt/status");$("mqttStatus").textContent=(m.connected?"Connected":"Status: "+m.status)+" | Active: "+m.active_transport+" | LAN: "+m.host+":"+m.port+" | Internet TLS: "+m.tls_endpoint+" | WSS: "+m.wss_endpoint;$("mqttStatus").style.color=m.connected?"#63d49b":"#e7bd62"}catch(e){$("mqttStatus").textContent=e.message}};
-$("mqttForm").onsubmit=async e=>{e.preventDefault();$("mqttSubmit").disabled=true;try{await api("/api/mqtt/configure","POST",{host:$("mqttHost").value.trim(),port:$("mqttPort").value,user:$("mqttUser").value.trim(),password:$("mqttPassword").value});$("mqttPassword").value="";$("mqttStatus").textContent="Settings saved. Connecting…";refreshMqttStatus()}catch(e){$("mqttStatus").textContent=e.message}finally{$("mqttSubmit").disabled=false}};
+const refreshMqttStatus = async () => {try{let m=await api("/api/mqtt/status");$("mqttStatus").textContent=(m.connected?"Connected":"Status: "+m.status)+" | Active: "+m.active_transport+" | LAN: "+m.host+":"+m.port+" | Internet TLS: "+m.tls_host+":"+m.tls_port+" | WSS: "+m.wss_endpoint;$("mqttStatus").style.color=m.connected?"#63d49b":"#e7bd62";$("mqttTlsHost").value=m.tls_host;$("mqttTlsPort").value=m.tls_port}catch(e){$("mqttStatus").textContent=e.message}};
+$("mqttForm").onsubmit=async e=>{e.preventDefault();$("mqttSubmit").disabled=true;try{await api("/api/mqtt/configure","POST",{host:$("mqttHost").value.trim(),port:$("mqttPort").value,tls_host:$("mqttTlsHost").value.trim(),tls_port:$("mqttTlsPort").value,user:$("mqttUser").value.trim(),password:$("mqttPassword").value});$("mqttPassword").value="";$("mqttStatus").textContent="Settings saved. Connecting…";refreshMqttStatus()}catch(e){$("mqttStatus").textContent=e.message}finally{$("mqttSubmit").disabled=false}};
 $("wifiForm").onsubmit=async e=>{e.preventDefault();$("wifiSubmit").disabled=true;$("wifiMessage").textContent="Saving settings and connecting…";$("wifiMessage").dataset.state="connecting";try{await api("/api/wifi/configure","POST",{ssid:$("wifiSsid").value.trim(),password:$("wifiPassword").value});$("wifiPassword").value="";$("wifiMessage").textContent="Credentials saved. Connecting to router…";refreshWifiStatus()}catch(e){$("wifiMessage").textContent=e.message;$("wifiMessage").dataset.state="failed"}finally{$("wifiSubmit").disabled=false}};
 refreshStatus();loadOperators();refreshWifiStatus();refreshMqttStatus();refreshClockStatus();setInterval(refreshWifiStatus,2000);setInterval(refreshMqttStatus,3000);setInterval(refreshClockStatus,5000);</script></body></html>
 )PC200HTML";
@@ -1287,6 +1287,9 @@ void registerAdminRoutes() {
       ",\"active_transport\":\"" + mqttTransportText(mqttCurrentTransport) + "\"" +
       ",\"active_endpoint\":\"" + jsonEscape(mqttClientUri) + "\"" +
       ",\"wss_endpoint\":\"" + String(MQTT_WSS_URI) + "\"" +
+      ",\"tls_endpoint\":\"" + jsonEscape(mqttTlsUri()) + "\"" +
+      ",\"tls_host\":\"" + jsonEscape(mqttTlsBrokerHost) + "\"" +
+      ",\"tls_port\":" + String(mqttTlsBrokerPort) +
       ",\"host\":\"" + jsonEscape(mqttBrokerHost) +
       "\",\"port\":" + String(mqttBrokerPort) + ",\"username\":\"" + jsonEscape(mqttUsername) + "\"}";
     adminServer.send(200, "application/json", json);
@@ -1295,17 +1298,22 @@ void registerAdminRoutes() {
     if (!requireAdminAuth()) return;
     if (!mqttPreferencesOK) { adminServer.send(503, "application/json", "{\"ok\":false,\"error\":\"MQTT settings storage unavailable\"}"); return; }
     String host = adminServer.arg("host"); host.trim();
+    String tlsHost = adminServer.arg("tls_host"); tlsHost.trim();
     String user = adminServer.arg("user"); user.trim();
     String password = adminServer.arg("password");
     long port = adminServer.arg("port").toInt();
-    if (!host.length() || host.length() > 63 || !user.length() || user.length() > 32 || !password.length() || password.length() > 64 || port < 1 || port > 65535) {
-      adminServer.send(400, "application/json", "{\"ok\":false,\"error\":\"Enter valid broker host, port, username, and password\"}"); return;
+    long tlsPort = adminServer.arg("tls_port").toInt();
+    if (!host.length() || host.length() > 63 || !tlsHost.length() || tlsHost.length() > 253 ||
+        !user.length() || user.length() > 32 || !password.length() || password.length() > 64 ||
+        port < 1 || port > 65535 || tlsPort < 1 || tlsPort > 65535) {
+      adminServer.send(400, "application/json", "{\"ok\":false,\"error\":\"Enter valid LAN and TLS broker hosts, ports, username, and password\"}"); return;
     }
     if (!mqttPrefs.putString("host", host) || !mqttPrefs.putUInt("port", (uint32_t)port) ||
+        !mqttPrefs.putString("tlshost", tlsHost) || !mqttPrefs.putUInt("tlsport", (uint32_t)tlsPort) ||
         !mqttPrefs.putString("user", user) || !mqttPrefs.putString("password", password)) {
       adminServer.send(500, "application/json", "{\"ok\":false,\"error\":\"Failed to save MQTT settings\"}"); return;
     }
-    mqttBrokerHost = host; mqttBrokerPort = (uint16_t)port; mqttUsername = user; mqttPassword = password;
+    mqttBrokerHost = host; mqttBrokerPort = (uint16_t)port; mqttTlsBrokerHost = tlsHost; mqttTlsBrokerPort = (uint16_t)tlsPort; mqttUsername = user; mqttPassword = password;
     mqttHasCredentials = true; stopMqttClient(); mqttLastConnectAttempt = 0;
     adminServer.send(200, "application/json", "{\"ok\":true,\"message\":\"MQTT settings saved; connection will start automatically\"}");
   });
@@ -2076,6 +2084,8 @@ void setup() {
   if (mqttPreferencesOK) {
     mqttBrokerHost = mqttPrefs.getString("host", "192.168.0.128");
     mqttBrokerPort = (uint16_t)mqttPrefs.getUInt("port", 1883);
+    mqttTlsBrokerHost = mqttPrefs.getString("tlshost", "188.166.240.184");
+    mqttTlsBrokerPort = (uint16_t)mqttPrefs.getUInt("tlsport", 8883);
     mqttUsername = mqttPrefs.getString("user", "atomic_device_001");
     mqttPassword = mqttPrefs.getString("password", "");
     mqttHasCredentials = mqttBrokerHost.length() && mqttUsername.length() && mqttPassword.length();
