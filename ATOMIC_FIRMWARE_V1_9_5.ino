@@ -14,10 +14,10 @@
 
 // ================= A.T.O.M. IDENTITY =====================
 #define DEVICE_ID "ATOMIC-001"
-#define FIRMWARE_VERSION "1.9.5"
+#define FIRMWARE_VERSION "1.9.6"
 
 // ============================================================
-// A.T.O.M. (Access, Tracking & Operation Monitoring) - HYBRID MQTT + RELAY + IGNITION V1.9.5
+// A.T.O.M. (Access, Tracking & Operation Monitoring) - HYBRID MQTT TLS + WSS + RELAY + IGNITION V1.9.6
 // ESP32-S3 DevKitC-1 N16R8
 // ============================================================
 
@@ -560,6 +560,45 @@ String mqttUsername = "atomic_device_001";
 String mqttPassword = "";
 
 static const char* MQTT_WSS_URI = "wss://mqtt.endyarfian.web.id:443/mqtt";
+static const char* MQTT_TLS_HOST = "188.166.240.184";
+static const uint16_t MQTT_TLS_PORT = 8883;
+static const char MQTT_TLS_CA[] = R"ATOMCA(
+-----BEGIN CERTIFICATE-----
+MIIF2TCCA8GgAwIBAgIUCBkVyRKpOxL/Xpdq1JEnuNN9X18wDQYJKoZIhvcNAQEL
+BQAwdDELMAkGA1UEBhMCSUQxIzAhBgNVBAoMGlBUIE51c2EgSGFsbWFoZXJhIE1p
+bmVyYWxzMSQwIgYDVQQLDBtGbGVldCBNYW5hZ2VtZW50IFN5c3RlbSBEZXYxGjAY
+BgNVBAMMEUZsZWV0IE1RVFQgRGV2IENBMB4XDTI2MTIwOTA0MzY0OFoXDTI5MDMx
+MzA0MzY0OFowdDELMAkGA1UEBhMCSUQxIzAhBgNVBAoMGlBUIE51c2EgSGFsbWFo
+ZXJhIE1pbmVyYWxzMSQwIgYDVQQLDBtGbGVldCBNYW5hZ2VtZW50IFN5c3RlbSBE
+ZXYxGjAYBgNVBAMMEUZsZWV0IE1RVFQgRGV2IENBMIICIjANBgkqhkiG9w0BAQEF
+AAOCAg8AMIICCgKCAgEApGqAqqkWcTMz95pfjIAN8QNmwQ/ywC2lF1/AC8laOqhS
+9J/USv7WR93J3Q26KwRcVgwTscSWDf0GUFvkqOfW1pqqsszOk/W7CydlKsS3sS1j
+a//Vqpu8PdhNvoQwwmQ8EVt46zDq0kOEGjsf5Rlaa3fzn++8NRZvvbJoszVVs2yx
+w1wmFEN9RhF3Zdyd7OtFWEKt5lWLrTZeUoCosYqYomua2yLRUE3XmEzJ334Ypmww
+jMMLZOA9objKk9JN2sUvSKTyI94rX4Vvl3IoxOVZWoETD+Cm3hiHDMhEssoj+vyc
+bSlj8RlF3caNWB+xSHaLsH/Mz8UfR/qIj8p3qqNGdYAZJ6owhXc0lf6Ss4VfLPEe
+h7vVq6ue85NIdQSGOLdMS09uHlYTHcffOAEmDwvcgf9Rb49uwBdcLkifTuoWPId3
+fqarv/eqZStppsa4WksLj4kjtv7Sbb8OAzObG0CkYJU5LDBq1wsY8tdEzQVYoiLc
+xY+jHRfzO8R0sK8IN2xUTjKpos9q5vgcBkbmxjZGTXi6SGyPnj0sB7DabQ0Octes
+/xop9OqJNKBVScKMjtZR05rFkmy23uhG+OMMl0efaNPUG2F7H/6znVeOIc38FaOQ
+CQze/OY/+8+4ktg049aPA58xVoTSKiEn2TIYnEPV/N1MBigN8KHuemhEhBYBECcC
+AwEAAaNjMGEwHQYDVR0OBBYEFPfQ8m0xmeW4T4EijEil2weEvXk4MB8GA1UdIwQY
+MBaAFPfQ8m0xmeW4T4EijEil2weEvXk4MA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0P
+AQH/BAQDAgGGMA0GCSqGSIb3DQEBCwUAA4ICAQAG4macgUe/WlZBieGCb5Gc09zi
+A5ONt6oma5wwEOV+atF6tZJIlgN789OC0BnxMVvLlL3p7suQMWy9/QgFTwokplJr
+ykd+30ve4GBAjJ0OP0BBEswUhr16Kb4aYFPl5r3lDyOZUIB6rcmFR7uRhleJHFXf
+KrvI6A26eMHZZ22e1qaoqoqZuo+zPGTmhounLnwVRmd6y46kMmsVGjRHne36/HgK
+IsFia5etLoQ+sBqA0ofl/cdbsP4unPwwd/2w8MkwGgfBHSaQBeBSVjZvWofxJZUh
+NR/puPgkU7Dpp9Wf8CwXR7ss6RHcvnnsH/ljb8kWqha50D8fgwCX4L9QSVRuC+9i
+td4iq+l5rohAIaz8OtHDe0L02P+g3ciQ9ZQI/jFrY3GC/a2Re4M6UCtrrFoIJ3N8
+UbwN7+xauadW7uMSeo7Q3jv7lX7mUB2nZw/7qZu1zdGiFp8Fo7fscp+X/Veyi0Vu
+ijbPjcgtwZvFRPvbIR4xoJsMhKJZWk/LTzJGlGta2y8aYkP8ZiKqOThSobnr8CBV
+sQvqWiTPE2Nt6L7oO/PziUzR8rIe541EGKCIO9fsiSQ9Q/MZBlhLg7FLBWCS//zM
+UPJCSjxrf/9ePSpTVGfwmMXQZ1ap3dAkgiEv0yPT2kArDHx7EDi23smHsNTOmpPw
+34SSPDIhYl8o4WR1Hg==
+-----END CERTIFICATE-----
+)ATOMCA";
+String mqttTlsUri() { return String("mqtts://") + MQTT_TLS_HOST + ":" + String(MQTT_TLS_PORT); }
 static const unsigned long MQTT_RECONNECT_INTERVAL = 10000UL;
 static const unsigned long MQTT_HEARTBEAT_INTERVAL = 30000UL;
 static const unsigned long MQTT_LAN_CONNECT_TIMEOUT = 8000UL;
@@ -567,7 +606,7 @@ static const unsigned long MQTT_WSS_CONNECT_TIMEOUT = 15000UL;
 static const unsigned long MQTT_LAN_PROBE_INTERVAL = 60000UL;
 static const uint16_t MQTT_LAN_PROBE_TIMEOUT = 250;
 
-enum MqttTransport : uint8_t { MQTT_TRANSPORT_NONE = 0, MQTT_TRANSPORT_LAN_TCP, MQTT_TRANSPORT_INTERNET_WSS };
+enum MqttTransport : uint8_t { MQTT_TRANSPORT_NONE = 0, MQTT_TRANSPORT_LAN_TCP, MQTT_TRANSPORT_INTERNET_TLS, MQTT_TRANSPORT_INTERNET_WSS };
 esp_mqtt_client_handle_t mqttEspClient = nullptr;
 volatile bool mqttConnected = false;
 MqttTransport mqttCurrentTransport = MQTT_TRANSPORT_NONE;
@@ -580,6 +619,7 @@ unsigned long mqttLastHeartbeat = 0;
 const char* mqttTransportText(uint8_t transport) {
   switch (transport) {
     case MQTT_TRANSPORT_LAN_TCP: return "lan_tcp";
+    case MQTT_TRANSPORT_INTERNET_TLS: return "internet_mqtt_tls";
     case MQTT_TRANSPORT_INTERNET_WSS: return "internet_wss";
     default: return "none";
   }
@@ -616,13 +656,20 @@ bool startMqttTransport(uint8_t transport) {
   if (WiFi.status() != WL_CONNECTED || !mqttHasCredentials) return false;
 
   mqttCurrentTransport = static_cast<MqttTransport>(transport);
-  mqttClientUri = (transport == MQTT_TRANSPORT_LAN_TCP)
-    ? ("mqtt://" + mqttBrokerHost + ":" + String(mqttBrokerPort))
-    : String(MQTT_WSS_URI);
+  if (transport == MQTT_TRANSPORT_LAN_TCP) {
+    mqttClientUri = "mqtt://" + mqttBrokerHost + ":" + String(mqttBrokerPort);
+  } else if (transport == MQTT_TRANSPORT_INTERNET_TLS) {
+    mqttClientUri = mqttTlsUri();
+  } else {
+    mqttClientUri = String(MQTT_WSS_URI);
+  }
 
   esp_mqtt_client_config_t config = {};
   config.broker.address.uri = mqttClientUri.c_str();
-  if (transport == MQTT_TRANSPORT_INTERNET_WSS) {
+  if (transport == MQTT_TRANSPORT_INTERNET_TLS) {
+    // Trust only the supplied Fleet MQTT Dev CA; server identity verification stays enabled.
+    config.broker.verification.certificate = MQTT_TLS_CA;
+  } else if (transport == MQTT_TRANSPORT_INTERNET_WSS) {
     config.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
   }
   config.credentials.client_id = DEVICE_ID;
@@ -861,7 +908,7 @@ void updateMqtt() {
         ",\"occurred_at\":\"" + atomTimestamp() + "\"}";
       mqttPublishJson("heartbeat", payload);
     }
-    if (mqttCurrentTransport == MQTT_TRANSPORT_INTERNET_WSS) {
+    if (mqttCurrentTransport != MQTT_TRANSPORT_LAN_TCP) {
       if (!mqttLanProbeRunning && !mqttLanProbeCompleted &&
           now - mqttLastLanProbeAt >= MQTT_LAN_PROBE_INTERVAL) {
         mqttLastLanProbeAt = now;
@@ -871,7 +918,7 @@ void updateMqtt() {
         bool lanReachable = mqttLanProbeReachable;
         mqttLanProbeCompleted = false;
         if (lanReachable) {
-          Serial.println("[MQTT] LAN restored; switching WSS -> LAN TCP");
+          Serial.printf("[MQTT] LAN restored; switching %s -> LAN TCP\n", mqttTransportText(mqttCurrentTransport));
           startMqttTransport(MQTT_TRANSPORT_LAN_TCP);
         }
       }
@@ -884,7 +931,12 @@ void updateMqtt() {
   if (now - mqttAttemptStartedAt < timeout) return;
 
   if (mqttCurrentTransport == MQTT_TRANSPORT_LAN_TCP) {
-    Serial.println("[MQTT] LAN timeout; falling back to WSS");
+    Serial.println("[MQTT] LAN TCP timeout; falling back to Internet MQTT TLS");
+    startMqttTransport(MQTT_TRANSPORT_INTERNET_TLS);
+    return;
+  }
+  if (mqttCurrentTransport == MQTT_TRANSPORT_INTERNET_TLS) {
+    Serial.println("[MQTT] Internet MQTT TLS timeout; falling back to WSS");
     startMqttTransport(MQTT_TRANSPORT_INTERNET_WSS);
     return;
   }
@@ -901,7 +953,7 @@ void updateMqtt() {
     if (lanReachable) {
       startMqttTransport(MQTT_TRANSPORT_LAN_TCP);
     } else {
-      startMqttTransport(MQTT_TRANSPORT_INTERNET_WSS);
+      startMqttTransport(MQTT_TRANSPORT_INTERNET_TLS);
     }
   }
 }
@@ -1088,7 +1140,7 @@ const char ADMIN_HTML[] PROGMEM = R"PC200HTML(
 <section><h2>System status</h2><div id="status">Loading…</div><button onclick="refreshStatus()">Refresh status</button></section>
 <section><h2>System Clock</h2><p id="clockStatus" class="muted">Loading clock status…</p><div><button type="button" onclick="setClockMode('auto')">Automatic NTP</button><button type="button" onclick="syncClockNow()">Sync NTP now</button></div><form id="clockForm"><label for="manualDateTime" class="muted">Set date and time manually (WIB)</label><br><input id="manualDateTime" type="datetime-local" required><button type="submit">Save manual time</button></form><p id="clockMessage" class="muted">Automatic mode uses NTP when router Wi-Fi is connected. Manual mode keeps the RTC clock without NTP correction.</p></section>
 <section><h2>Wi-Fi Configuration</h2><form id="wifiForm"><input id="wifiSsid" maxlength="32" placeholder="Router Wi-Fi SSID" required><input id="wifiPassword" type="password" maxlength="63" placeholder="Router Wi-Fi password (leave blank for open network)"><button id="wifiSubmit" type="submit">Save &amp; Connect</button></form><p id="wifiMessage" class="muted">Enter router credentials to connect.</p><div id="wifiStatus" class="muted">Loading Wi-Fi status…</div></section>
-<section><h2>MQTT Hybrid Configuration</h2><p class="muted">LAN priority: MQTT TCP. Internet fallback: MQTT over WSS at mqtt.endyarfian.web.id:443/mqtt. TLS certificate verification is enabled.</p><form id="mqttForm"><input id="mqttHost" maxlength="63" value="192.168.0.128" placeholder="LAN broker host" required><input id="mqttPort" type="number" min="1" max="65535" value="1883" required><input id="mqttUser" maxlength="32" value="atomic_device_001" placeholder="MQTT username" required><input id="mqttPassword" type="password" maxlength="64" placeholder="MQTT password" required><button id="mqttSubmit" type="submit">Save MQTT Settings</button></form><p id="mqttStatus" class="muted">Loading MQTT status…</p></section>
+<section><h2>MQTT Hybrid Configuration</h2><p class="muted">Priority: LAN MQTT TCP (configured below) → Internet MQTT TLS at 188.166.240.184:8883 (Fleet MQTT Dev CA) → WSS fallback at mqtt.endyarfian.web.id:443/mqtt. TLS certificate verification remains enabled.</p><form id="mqttForm"><input id="mqttHost" maxlength="63" value="192.168.0.128" placeholder="LAN broker host" required><input id="mqttPort" type="number" min="1" max="65535" value="1883" required><input id="mqttUser" maxlength="32" value="atomic_device_001" placeholder="MQTT username" required><input id="mqttPassword" type="password" maxlength="64" placeholder="MQTT password" required><button id="mqttSubmit" type="submit">Save MQTT Settings</button></form><p id="mqttStatus" class="muted">Loading MQTT status…</p></section>
 <section><h2>Enroll operator</h2><p class="muted">Operator IDs start at 1. Use only IDs confirmed empty in the sensor.</p><form id="enrollForm"><input id="opid" type="number" min="1" max="127" placeholder="Fingerprint ID (1–127)" required><input id="opname" maxlength="20" placeholder="Operator name (max 20 char)" required><button type="submit">Start enrollment</button></form><p id="enrollStatus">Idle</p><button id="cancelEnroll" class="danger" onclick="cancelEnrollment()" hidden>Cancel enrollment</button></section>
 <section><h2>Operators</h2><div id="operators">Loading…</div><button onclick="loadOperators()">Refresh operators</button></section>
 <p id="message" class="muted"></p><p class="muted" style="text-align: center">ATOMIC SYSTEM © 2026, <a href="https://endyarfian.github.io" target="_blank" rel="noopener noreferrer" style="color: orange;">ENLISTERS TECHNOLOGY</a>.</p></main><script>
@@ -1104,7 +1156,8 @@ const setClockMode = async mode => {try{let j=await api("/api/clock/mode","POST"
 const syncClockNow = async () => {try{let j=await api("/api/clock/sync","POST",{});$("clockMessage").textContent=j.message;refreshClockStatus()}catch(e){$("clockMessage").textContent=e.message}};
 $("clockForm").onsubmit=async e=>{e.preventDefault();try{let value=$("manualDateTime").value;if(!value)throw Error("Choose date and time");let [date,time]=value.split("T");let [year,month,day]=date.split("-");let [hour,minute]=time.split(":");let j=await api("/api/clock/manual","POST",{year,month,day,hour,minute});$("clockMessage").textContent=j.message;refreshClockStatus()}catch(e){$("clockMessage").textContent=e.message}};
 const refreshWifiStatus = async () => {try{let w=await api("/api/wifi/status");let state=w.status==="connected"?"Connected to router":w.status==="connecting"?"Connecting to router…":w.status==="disconnected"?"Disconnected — retrying automatically":"Not configured";let detail=w.connected?`SSID: ${w.ssid} | IP: ${w.ip} | Signal: ${w.rssi} dBm`:state;$("wifiStatus").textContent=detail;$("wifiStatus").style.color=w.connected?"#63d49b":w.connecting?"#e7bd62":"#aab7c0";if(w.connected&&$("wifiMessage").dataset.state!=="connected"){$("wifiMessage").textContent="Connected to router successfully.";$("wifiMessage").dataset.state="connected"}else if(w.status==="disconnected"&&$("wifiMessage").dataset.state!=="failed"){$("wifiMessage").textContent="Router connection unavailable. Check credentials or router; automatic retry is active.";$("wifiMessage").dataset.state="failed"}else if(w.connecting){$("wifiMessage").textContent="Connecting to router…";$("wifiMessage").dataset.state="connecting"}}catch(e){$("wifiStatus").textContent=e.message}};
-const refreshMqttStatus = async () => {try{let m=await api("/api/mqtt/status");$("mqttStatus").textContent=(m.connected?"Connected":"Status: "+m.status)+" | Active: "+m.active_transport+" | LAN: "+m.host+":"+m.port+" | WSS fallback: "+m.wss_endpoint;$("mqttStatus").style.color=m.connected?"#63d49b":"#e7bd62"}catch(e){$("mqttStatus").textContent=e.message}};
+      ",\"tls_endpoint\":\"" + jsonEscape(mqttTlsUri()) + "\"" +
+const refreshMqttStatus = async () => {try{let m=await api("/api/mqtt/status");$("mqttStatus").textContent=(m.connected?"Connected":"Status: "+m.status)+" | Active: "+m.active_transport+" | LAN: "+m.host+":"+m.port+" | Internet TLS: "+m.tls_endpoint+" | WSS: "+m.wss_endpoint;$("mqttStatus").style.color=m.connected?"#63d49b":"#e7bd62"}catch(e){$("mqttStatus").textContent=e.message}};
 $("mqttForm").onsubmit=async e=>{e.preventDefault();$("mqttSubmit").disabled=true;try{await api("/api/mqtt/configure","POST",{host:$("mqttHost").value.trim(),port:$("mqttPort").value,user:$("mqttUser").value.trim(),password:$("mqttPassword").value});$("mqttPassword").value="";$("mqttStatus").textContent="Settings saved. Connecting…";refreshMqttStatus()}catch(e){$("mqttStatus").textContent=e.message}finally{$("mqttSubmit").disabled=false}};
 $("wifiForm").onsubmit=async e=>{e.preventDefault();$("wifiSubmit").disabled=true;$("wifiMessage").textContent="Saving settings and connecting…";$("wifiMessage").dataset.state="connecting";try{await api("/api/wifi/configure","POST",{ssid:$("wifiSsid").value.trim(),password:$("wifiPassword").value});$("wifiPassword").value="";$("wifiMessage").textContent="Credentials saved. Connecting to router…";refreshWifiStatus()}catch(e){$("wifiMessage").textContent=e.message;$("wifiMessage").dataset.state="failed"}finally{$("wifiSubmit").disabled=false}};
 refreshStatus();loadOperators();refreshWifiStatus();refreshMqttStatus();refreshClockStatus();setInterval(refreshWifiStatus,2000);setInterval(refreshMqttStatus,3000);setInterval(refreshClockStatus,5000);</script></body></html>
